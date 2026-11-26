@@ -1,0 +1,26 @@
+[Unit]
+Description=SMS Web UI - Cellular SMS Gateway for Linux + ModemManager
+After=network-online.target ModemManager.service
+Wants=ModemManager.service network-online.target
+
+[Service]
+Type=simple
+# Adjust User, Group, and paths to match your deployment directory
+User=smsweb
+Group=smsweb
+WorkingDirectory=/opt/sms-web-ui
+EnvironmentFile=-/opt/sms-web-ui/.env
+ExecStart=/opt/sms-web-ui/.venv/bin/python -m app.main
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/opt/sms-web-ui/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SMS Web UI</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233b82f6'><path d='M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z'/></svg>">
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <div>
+          <h1>SMS WEB UI</h1>
+          <span id="device-subtitle" class="sub-brand">Linux Cellular Gateway</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div id="ws-indicator" class="status-indicator offline" title="WebSocket">
+          <span class="dot"></span>
+          <span class="label" data-i18n="wsConnecting">Connecting...</span>
+        </div>
+        <button id="btn-lang" class="btn btn-ghost btn-sm" type="button">EN</button>
+        <button id="btn-logout" class="btn btn-ghost btn-sm" type="button" style="display: none;" data-i18n="logout">Lock</button>
+        <button id="btn-compose" class="btn btn-primary" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span data-i18n="newSms">New SMS</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Telemetry Cards -->
+    <section class="telemetry-bar">
+      <div class="telemetry-card" id="card-modem">
+        <div class="telemetry-title" data-i18n="modemTitle">MODEM</div>
+        <div class="telemetry-value">
+          <span class="badge" id="modem-state-badge" data-i18n="checking">● Checking...</span>
+        </div>
+        <div class="telemetry-sub" id="modem-desc">-</div>
+      </div>
+
+      <div class="telemetry-card" id="card-sim">
+        <div class="telemetry-title" data-i18n="simTitle">SIM</div>
+        <div class="telemetry-value">
+          <span class="badge" id="sim-state-badge" data-i18n="checking">● Checking...</span>
+        </div>
+        <div class="telemetry-sub" id="sim-operator">-</div>
+      </div>
+
+      <div class="telemetry-card" id="card-signal">
+        <div class="telemetry-title" data-i18n="signalTitle">SIGNAL</div>
+        <div class="telemetry-value">
+          <span id="signal-text">--%</span>
+          <div class="signal-bars-outer">
+            <div id="signal-bar-fill" class="signal-bars-inner" style="width: 0%;"></div>
+          </div>
+        </div>
+        <div class="telemetry-sub" id="signal-operator">-</div>
+      </div>
+    </section>
+
+    <!-- Main Content Area -->
+    <main class="main-panel">
+      <div class="toolbar">
+        <div class="filter-tabs">
+          <button class="tab active" data-filter="all" type="button">
+            <span data-i18n="tabAll">All</span> <span class="tab-count" id="count-all">0</span>
+          </button>
+          <button class="tab" data-filter="incoming" type="button">
+            <span data-i18n="tabIncoming">Incoming</span> <span class="tab-count" id="count-incoming">0</span>
+          </button>
+          <button class="tab" data-filter="outgoing" type="button">
+            <span data-i18n="tabOutgoing">Outgoing</span> <span class="tab-count" id="count-outgoing">0</span>
+          </button>
+          <button class="tab" data-filter="unread" type="button">
+            <span data-i18n="tabUnread">Unread</span> <span class="tab-count" id="count-unread">0</span>
+          </button>
+        </div>
+
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="search-input" data-i18n-placeholder="searchPlaceholder" placeholder="Search messages or numbers..." autocomplete="off">
+          <button id="btn-clear-search" class="btn-icon" type="button" style="display:none;">&times;</button>
+        </div>
+      </div>
+
+      <div id="message-list-container" class="message-list">
+        <div class="empty-state" data-i18n="loadingMessages">Loading messages...</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Compose SMS Modal -->
+  <div id="compose-modal" class="modal-backdrop" style="display: none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 data-i18n="composeTitle">Send New SMS</h2>
+        <button class="modal-close" id="btn-close-compose" type="button">&times;</button>
+      </div>
+      <form id="form-compose">
+        <div class="form-group">
+          <label for="compose-recipient" data-i18n="recipientLabel">Recipient Phone Number</label>
+          <input type="tel" id="compose-recipient" placeholder="+1234567890" required pattern="^[\+]?[0-9\s\-]{2,20}$">
+        </div>
+        <div class="form-group">
+          <label for="compose-text" data-i18n="messageBodyLabel">Message Content</label>
+          <textarea id="compose-text" rows="4" data-i18n-placeholder="messagePlaceholder" placeholder="Write your message here..." required maxlength="1600"></textarea>
+          <div class="char-counter">
+            <span id="char-count">0</span> <span data-i18n="charsWord">chars</span> (<span id="sms-parts">1</span> SMS)
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-compose" data-i18n="cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-send">
+            <span class="btn-text" data-i18n="send">Send</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Message Detail Modal -->
+  <div id="detail-modal" class="modal-backdrop" style="display: none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="detail-title">Message Detail</h2>
+        <button class="modal-close" id="btn-close-detail" type="button">&times;</button>
+      </div>
+      <div class="detail-body">
+        <div class="detail-meta-grid">
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="metaDirection">Direction:</span>
+            <span id="detail-direction" class="meta-value">-</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="metaNumber">Number:</span>
+            <span id="detail-number" class="meta-value">-</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="metaStatus">Status:</span>
+            <span id="detail-status" class="meta-value">-</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="metaDate">Date:</span>
+            <span id="detail-date" class="meta-value">-</span>
+          </div>
+          <div class="meta-item full">
+            <span class="meta-label" data-i18n="metaSmsc">SMSC:</span>
+            <span id="detail-smsc" class="meta-value">-</span>
+          </div>
+        </div>
+
+        <div class="detail-content-box">
+          <div class="meta-label" data-i18n="metaMessage">Message:</div>
+          <div id="detail-text" class="detail-text"></div>
+        </div>
+
+        <div id="detail-error-box" class="detail-error-box" style="display: none;">
+          <strong data-i18n="errorLabel">Error:</strong> <span id="detail-error-text"></span>
+        </div>
+
+        <div class="detail-advanced">
+          <small id="detail-modem-path"></small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" id="btn-delete-msg" data-i18n="delete">Delete</button>
+        <button type="button" class="btn btn-secondary" id="btn-toggle-read">Mark Read</button>
+        <button type="button" class="btn btn-primary" id="btn-reply-msg" data-i18n="reply">Reply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="delete-modal" class="modal-backdrop" style="display: none;">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 data-i18n="deleteConfirmTitle">Delete SMS?</h2>
+        <button class="modal-close" id="btn-close-delete" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p data-i18n="deleteConfirmDesc">This SMS record will be permanently removed from the SQLite database.</p>
+        <label class="checkbox-label" id="lbl-delete-modem">
+          <input type="checkbox" id="chk-delete-modem" checked>
+          <span data-i18n="deleteModemLabel">Also delete from SIM / modem storage</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-cancel-delete" data-i18n="cancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-delete" data-i18n="deleteForever">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Unlock Modal -->
+  <div id="auth-modal" class="modal-backdrop" style="display: none;">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 data-i18n="authTitle">Locked Panel</h2>
+      </div>
+      <form id="form-auth">
+        <div class="modal-body">
+          <p data-i18n="authDesc">Enter administrator password to access SMS Web UI.</p>
+          <div class="form-group">
+            <input type="password" id="auth-password" data-i18n-placeholder="passwordPlaceholder" placeholder="Password" required autocomplete="current-password">
+          </div>
+          <div id="auth-error" class="error-msg" style="display: none;"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary" style="width: 100%;" data-i18n="signIn">Sign In</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

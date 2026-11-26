@@ -1,0 +1,35 @@
+#!/sbin/openrc-run
+# SPDX-License-Identifier: MIT
+# OpenRC service script for Alpine Linux / postmarketOS
+
+name="sms-web-ui"
+description="SMS Web UI - Cellular SMS Gateway for Linux + ModemManager"
+
+: "${SMS_WEB_UI_DIR:=/opt/sms-web-ui}"
+: "${SMS_WEB_UI_PYTHON:=/opt/sms-web-ui/.venv/bin/python}"
+: "${SMS_WEB_UI_USER:=smsweb}"
+
+command="${SMS_WEB_UI_PYTHON}"
+command_args="-m app.main"
+command_user="${SMS_WEB_UI_USER}"
+directory="${SMS_WEB_UI_DIR}"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+output_log="/var/log/${RC_SVCNAME}.log"
+error_log="/var/log/${RC_SVCNAME}.err"
+
+depend() {
+    need net
+    use modemmanager
+    after firewall
+}
+
+start_pre() {
+    checkpath --directory --owner "${SMS_WEB_UI_USER}" "${SMS_WEB_UI_DIR}/data"
+    if [ -f "${SMS_WEB_UI_DIR}/.env" ]; then
+        set -a
+        # shellcheck disable=SC1091
+        . "${SMS_WEB_UI_DIR}/.env"
+        set +a
+    fi
+}
